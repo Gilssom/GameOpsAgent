@@ -1,0 +1,67 @@
+services:
+  airflow-db:
+    image: mysql:8.0.45
+    profiles: [airflow]
+    command: ["--explicit_defaults_for_timestamp=1"]
+    env_file: [./data/airflow/secrets.env]
+    environment:
+      MYSQL_DATABASE: airflow_metadata
+      MYSQL_USER: airflow
+    volumes:
+      - airflow_metadata_mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  airflow-init:
+    image: apache/airflow:2.10.5-python3.11@sha256:b16e19f925ae0dcabaa2271b37212891ed68bf74e26c2db61f46dddd7d502937
+    profiles: [airflow]
+    depends_on:
+      airflow-db:
+        condition: service_healthy
+    env_file: [./data/airflow/secrets.env]
+    entrypoint: /bin/bash
+    command:
+      - -ec
+      - >-
+        airflow db migrate;
+        if ! airflow users list --output json | python -c 'import json,sys; sys.exit(0 if any(x.get("username")=="s1admin" for x in json.load(sys.stdin)) else 1)'; then
+        airflow users create --username s1admin --firstname S1 --lastname Local --role Admin --email s1@example.invalid --password "$$AIRFLOW_WEB_PASSWORD";
+        fi
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags:ro
+      - ./data/airflow/logs:/opt/airflow/logs
+
+  airflow-scheduler:
+    image: apache/airflow:2.10.5-python3.11@sha256:b16e19f925ae0dcabaa2271b37212891ed68bf74e26c2db61f46dddd7d502937
+    profiles: [airflow]
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    env_file: [./data/airflow/secrets.env]
+    command: scheduler
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags:ro
+      - ./data/airflow/input:/opt/s1/input:ro
+      - ./data/airflow/status:/opt/s1/status
+      - ./data/airflow/logs:/opt/airflow/logs
+
+  airflow-webserver:
+    image: apache/airflow:2.10.5-python3.11@sha256:b16e19f925ae0dcabaa2271b37212891ed68bf74e26c2db61f46dddd7d502937
+    profiles: [airflow]
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    env_file: [./data/airflow/secrets.env]
+    command: webserver
+    ports:
+      - "127.0.0.1:18080:8080"
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags:ro
+      - ./data/airflow/logs:/opt/airflow/logs
+
+volumes:
+  airflow_metadata_mysql:

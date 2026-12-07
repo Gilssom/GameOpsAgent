@@ -1,0 +1,22 @@
+services:
+  agent-mysql:
+    image: mysql:8.0.45
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3307:3306"
+    environment:
+      MYSQL_DATABASE: gameops_agent
+      MYSQL_USER: gameops_agent
+      MYSQL_PASSWORD: ${GAMEOPS_DB_PASSWORD:?Configure GAMEOPS_DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${GAMEOPS_ROOT_PASSWORD:?Configure GAMEOPS_ROOT_PASSWORD in .env}
+    volumes:
+      - gameops_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 30s
+
+volumes:
+  gameops_mysql_data:

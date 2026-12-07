@@ -1,0 +1,16 @@
+# 1차 읽기 전용 조사 MVP의 직접 의존성; 검증된 전체 버전은 requirements.lock 참조.
+fastapi>=0.115,<1
+streamlit>=1.40,<2
+openai>=2,<3
+uvicorn>=0.30,<1
+pydantic>=2.9,<3
+SQLAlchemy>=2,<3
+PyMySQL[rsa]>=1.1,<2
+httpx>=0.27,<1
+# Starlette 1.x TestClient 의존성
+httpx2>=2,<3
+pytest>=8,<10
+ruff>=0.9,<1
+langgraph>=1,<2
+psutil>=6,<8
+pypdf>=5,<7
